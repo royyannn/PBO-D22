@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Food Rescue &amp; Distribution System (D22)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🌿</div>
+        <div>
+          <div class="brand-title">FoodRescue</div>
+          <div class="brand-sub">Smart Distribution D22</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Menu Utama">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">📊</span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="stock">
+          <span class="nav-icon">🍱</span>
+          <span>Stok Makanan</span>
+          <span class="nav-badge" id="badge-stock">0</span>
+        </button>
+        <button class="nav-item" data-view="distributions">
+          <span class="nav-icon">🚚</span>
+          <span>Distribusi</span>
+          <span class="nav-badge" id="badge-planned">0</span>
+        </button>
+        <button class="nav-item" data-view="directory">
+          <span class="nav-icon">🤝</span>
+          <span>Donatur &amp; Penerima</span>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span class="nav-icon">📈</span>
+          <span>Laporan &amp; Riwayat</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="clock-card">
+          <div class="clock-label">Waktu Simulasi</div>
+          <div class="clock-value" id="sim-clock">-</div>
+          <div class="clock-actions">
+            <button class="btn btn-xs btn-ghost" onclick="advanceClock(1)">+1j</button>
+            <button class="btn btn-xs btn-ghost" onclick="advanceClock(6)">+6j</button>
+            <button class="btn btn-xs btn-ghost" onclick="advanceClock(24)">+24j</button>
+            <button class="btn btn-xs btn-ghost" onclick="openModal('modal-clock')">Custom</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Buka menu">☰</button>
+          <div>
+            <h1 class="page-title" id="page-title">Dashboard</h1>
+            <p class="page-subtitle" id="page-subtitle">Ringkasan penyelamatan &amp; penyaluran makanan berlebih</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline" onclick="loadDemoData()">✨ Muat Data Demo</button>
+          <button class="btn btn-outline" onclick="expireStock()">⏳ Cek Kedaluwarsa</button>
+          <button class="btn btn-primary" onclick="saveData()">💾 Simpan Data</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW: DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-emerald">
+              <div class="kpi-head">
+                <span>Tingkat Penyelamatan</span>
+                <span class="kpi-emoji">🎯</span>
+              </div>
+              <div class="kpi-value" id="kpi-rescue-rate">0.0%</div>
+              <div class="kpi-foot" id="kpi-delivered">0 porsi terkirim</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span>Stok Layak Salur</span>
+                <span class="kpi-emoji">🥗</span>
+              </div>
+              <div class="kpi-value" id="kpi-remaining">0</div>
+              <div class="kpi-foot" id="kpi-donated">dari 0 porsi didonasikan</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-head">
+                <span>Sedang Direncanakan</span>
+                <span class="kpi-emoji">📦</span>
+              </div>
+              <div class="kpi-value" id="kpi-planned">0</div>
+              <div class="kpi-foot">menunggu konfirmasi kirim</div>
+            </div>
+            <div class="kpi-card kpi-rose">
+              <div class="kpi-head">
+                <span>Porsi Terbuang</span>
+                <span class="kpi-emoji">⚠️</span>
+              </div>
+              <div class="kpi-value" id="kpi-wasted">0</div>
+              <div class="kpi-foot" id="kpi-waste-rate">0.0% tingkat pemborosan</div>
+            </div>
+          </div>
+
+          <div class="card progress-card">
+            <div class="card-header">
+              <div>
+                <h3>Komposisi Porsi Donasi</h3>
+                <p class="muted">Distribusi status seluruh porsi makanan yang tercatat</p>
+              </div>
+              <div class="legend">
+                <span class="dot dot-emerald"></span> Terkirim
+                <span class="dot dot-amber"></span> Direncanakan
+                <span class="dot dot-sky"></span> Tersedia
+                <span class="dot dot-rose"></span> Terbuang
+              </div>
+            </div>
+            <div class="stacked-bar" id="composition-bar"></div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Stok Prioritas FEFO</h3>
+                  <p class="muted">Makanan dengan batas konsumsi terdekat</p>
+                </div>
+                <button class="btn btn-sm btn-outline" onclick="switchView('stock')">Lihat Semua</button>
+              </div>
+              <div id="dash-urgent-stock" class="list-stack"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Distribusi Terbaru</h3>
+                  <p class="muted">Aksi cepat konfirmasi atau pantau pengiriman</p>
+                </div>
+                <button class="btn btn-sm btn-primary" onclick="switchView('distributions')">Buat Distribusi</button>
+              </div>
+              <div id="dash-recent-dist" class="list-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: STOCK -->
+        <section class="view" id="view-stock">
+          <div class="toolbar">
+            <div class="search-box">
+              <input type="text" id="stock-search" placeholder="Cari nama makanan, donatur, atau kategori..." oninput="renderStock()" />
+            </div>
+            <div class="toolbar-right">
+              <select id="stock-filter-urgency" onchange="renderStock()">
+                <option value="ALL">Semua Urgensi</option>
+                <option value="KRITIS">Kritis</option>
+                <option value="SEDANG">Sedang</option>
+                <option value="RENDAH">Rendah</option>
+              </select>
+              <button class="btn btn-primary" onclick="openDonationModal()">+ Catat Donasi</button>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Makanan</th>
+                    <th>Kategori</th>
+                    <th>Donatur</th>
+                    <th>Sisa / Total</th>
+                    <th>Batas Konsumsi</th>
+                    <th>Penyimpanan</th>
+                    <th>Urgensi</th>
+                  </tr>
+                </thead>
+                <tbody id="stock-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: DISTRIBUTIONS -->
+        <section class="view" id="view-distributions">
+          <div class="card planner-card">
+            <div class="card-header">
+              <div>
+                <h3>Buat Rencana Distribusi Baru</h3>
+                <p class="muted">Pilih strategi alokasi, lihat preview rencana, lalu jalankan distribusi</p>
+              </div>
+            </div>
+            <div class="strategy-grid" id="strategy-grid"></div>
+            <div class="planner-actions">
+              <button class="btn btn-outline" onclick="previewDistribution()">🔍 Preview Rencana</button>
+              <button class="btn btn-primary" onclick="executeDistribution()">🚀 Jalankan Distribusi</button>
+            </div>
+            <div id="plan-preview-box" class="plan-preview hidden"></div>
+          </div>
+
+          <div class="toolbar">
+            <div class="tabs" id="dist-tabs">
+              <button class="tab active" data-status="ALL" onclick="setDistFilter('ALL', this)">Semua</button>
+              <button class="tab" data-status="PLANNED" onclick="setDistFilter('PLANNED', this)">Direncanakan</button>
+              <button class="tab" data-status="DELIVERED" onclick="setDistFilter('DELIVERED', this)">Terkirim</button>
+              <button class="tab" data-status="CANCELLED" onclick="setDistFilter('CANCELLED', this)">Dibatalkan</button>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Penerima</th>
+                    <th>Makanan</th>
+                    <th>Porsi</th>
+                    <th>Direncanakan</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dist-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: DIRECTORY (DONORS & RECIPIENTS) -->
+        <section class="view" id="view-directory">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Daftar Donatur (<span id="count-donors">0</span>)</h3>
+                  <p class="muted">Restoran, hotel, dan supermarket mitra</p>
+                </div>
+                <button class="btn btn-sm btn-primary" onclick="openModal('modal-donor')">+ Tambah Donatur</button>
+              </div>
+              <div id="donors-list" class="entity-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Daftar Penerima (<span id="count-recipients">0</span>)</h3>
+                  <p class="muted">Keluarga &amp; lembaga diurutkan berdasarkan skor prioritas</p>
+                </div>
+                <button class="btn btn-sm btn-primary" onclick="openModal('modal-recipient')">+ Tambah Penerima</button>
+              </div>
+              <div id="recipients-list" class="entity-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: REPORTS -->
+        <section class="view" id="view-reports">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Ringkasan Laporan Penyelamatan</h3>
+                  <p class="muted">Metrik lengkap operasional Food Rescue</p>
+                </div>
+              </div>
+              <div id="report-summary-list" class="report-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Riwayat Donasi Masuk</h3>
+                  <p class="muted">Catatan seluruh donasi yang pernah diterima</p>
+                </div>
+              </div>
+              <div id="donations-history" class="list-stack"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH DONATUR -->
+  <div class="modal-backdrop hidden" id="modal-donor">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Daftarkan Donatur Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-donor')">&times;</button>
+      </div>
+      <form onsubmit="submitDonor(event)">
+        <div class="form-group">
+          <label>Jenis Donatur</label>
+          <select id="donor-type" onchange="toggleDonorFields()">
+            <option value="RESTAURANT">Restoran</option>
+            <option value="HOTEL">Hotel</option>
+            <option value="SUPERMARKET">Supermarket</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nama Donatur</label>
+          <input type="text" id="donor-name" required placeholder="Contoh: RM Sunda Asri" />
+        </div>
+        <div class="form-group">
+          <label>Alamat</label>
+          <input type="text" id="donor-address" required placeholder="Jl. HZ Mustofa No. 12" />
+        </div>
+        <div class="form-group">
+          <label>Kontak</label>
+          <input type="text" id="donor-contact" required placeholder="0812-xxxx-xxxx" />
+        </div>
+        <div class="form-group" id="donor-field-cuisine">
+          <label>Jenis Masakan</label>
+          <input type="text" id="donor-cuisine" placeholder="Contoh: Masakan Sunda / Nusantara" />
+        </div>
+        <div class="form-group hidden" id="donor-field-stars">
+          <label>Bintang Hotel (1 - 5)</label>
+          <input type="number" id="donor-stars" min="1" max="5" value="4" />
+        </div>
+        <div class="form-group hidden" id="donor-field-branch">
+          <label>Nama Cabang</label>
+          <input type="text" id="donor-branch" placeholder="Contoh: Cabang Ahmad Yani" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-donor')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Donatur</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH PENERIMA -->
+  <div class="modal-backdrop hidden" id="modal-recipient">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Daftarkan Penerima Baru</h3>
+        <button class="modal-close" onclick="closeModal('modal-recipient')">&times;</button>
+      </div>
+      <form onsubmit="submitRecipient(event)">
+        <div class="form-group">
+          <label>Jenis Penerima</label>
+          <select id="rec-type" onchange="toggleRecipientFields()">
+            <option value="FAMILY">Keluarga</option>
+            <option value="INSTITUTION">Lembaga</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nama Penerima</label>
+          <input type="text" id="rec-name" required placeholder="Contoh: Keluarga Pak Ujang / Panti Asuhan Harapan" />
+        </div>
+        <div class="form-group">
+          <label>Alamat</label>
+          <input type="text" id="rec-address" required placeholder="Alamat lengkap" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tingkat Kebutuhan (1-5)</label>
+            <input type="number" id="rec-need" min="1" max="5" value="4" required />
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="rec-cold" />
+              <span>Punya Kulkas / Pendingin</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="rec-family-fields">
+          <div class="form-group">
+            <label>Jumlah Anggota Keluarga</label>
+            <input type="number" id="rec-members" min="1" max="50" value="4" />
+          </div>
+          <div class="form-row">
+            <label class="checkbox-label"><input type="checkbox" id="rec-toddler" /> Ada Balita</label>
+            <label class="checkbox-label"><input type="checkbox" id="rec-elderly" /> Ada Lansia</label>
+          </div>
+        </div>
+
+        <div id="rec-inst-fields" class="hidden">
+          <div class="form-group">
+            <label>Jenis Lembaga</label>
+            <select id="rec-inst-type">
+              <option value="ORPHANAGE">Panti Asuhan</option>
+              <option value="SHELTER">Shelter / Penampungan</option>
+              <option value="NURSING_HOME">Panti Jompo</option>
+              <option value="COMMUNITY_KITCHEN">Dapur Umum</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Jumlah Penerima Manfaat</label>
+            <input type="number" id="rec-beneficiaries" min="1" max="10000" value="25" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-recipient')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Penerima</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CATAT DONASI -->
+  <div class="modal-backdrop hidden" id="modal-donation">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Catat Donasi Makanan</h3>
+        <button class="modal-close" onclick="closeModal('modal-donation')">&times;</button>
+      </div>
+      <form onsubmit="submitDonation(event)">
+        <div class="form-group">
+          <label>Pilih Donatur</label>
+          <select id="don-donor-id" required></select>
+        </div>
+
+        <div class="items-section">
+          <div class="items-header">
+            <label>Daftar Item Makanan</label>
+            <button type="button" class="btn btn-xs btn-outline" onclick="addDonationItemRow()">+ Tambah Item</button>
+          </div>
+          <p class="hint">Safety buffer minimal: Matang 2 jam (120 mnt), Roti 6 jam (360 mnt), Bahan Segar 8 jam (480 mnt), Kemasan 24 jam (1440 mnt).</p>
+          <div id="donation-items-container" class="donation-items"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-donation')">Batal</button>
+          <button type="submit" class="btn btn-primary">Catat Donasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MAJUKAN WAKTU -->
+  <div class="modal-backdrop hidden" id="modal-clock">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Majukan Waktu Simulasi</h3>
+        <button class="modal-close" onclick="closeModal('modal-clock')">&times;</button>
+      </div>
+      <form onsubmit="submitCustomClock(event)">
+        <div class="form-group">
+          <label>Jumlah Jam (1 - 720)</label>
+          <input type="number" id="clock-hours" min="1" max="720" value="4" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-clock')">Batal</button>
+          <button type="submit" class="btn btn-primary">Majukan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
